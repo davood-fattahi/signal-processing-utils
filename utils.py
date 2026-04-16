@@ -130,9 +130,9 @@ def resample_signal(arr: np.ndarray, fs_orig: float, fs_target: float,
                     axis: int = 0, pad_mult: int = 12, window=('kaiser', 5.0)) -> np.ndarray:
     """
     Robust polyphase resampling with reflective padding + NaN handling.
-    - arr: 1D or ND array
+    - arr: 1D or 2D array
     - fs_orig, fs_target: floats (uniform sampling)
-    - axis: which axis is time
+    - axis: which axis is time, axis on which resampling will be done.
     - pad_mult: padding length ≈ pad_mult*max(up,down) to reduce edge transients
     - window: FIR design for resample_poly (e.g., ('kaiser', 5.0), or ('kaiser', 8.6) for ~60 dB)
     """
@@ -159,13 +159,12 @@ def resample_signal(arr: np.ndarray, fs_orig: float, fs_target: float,
             m = np.isfinite(x)
             x = np.interp(t, t[m], x[m]) if m.any() else np.zeros_like(x)
         else:
-            for ch in range(1, x.shape[1] if x.ndim > 1 else 1):
+            for ch in range(x.shape[1]):
                 col = x[:, ch]
                 m = np.isfinite(col)
                 x[:, ch] = np.interp(t, t[m], col[m]) if m.any() else 0.0
 
     # reflective padding to tame edge transients
-    taps = 10 * max(up, down) + 1  # scipy’s default tap count
     pad = pad_mult * max(up, down)
     if x.ndim == 1:
         x_pad = np.pad(x, (pad, pad), mode='reflect')
@@ -203,8 +202,16 @@ def sigextend(x, N):
 
 
     
-def normalize(x):
-    x_min = np.min(x)
-    x_max = np.max(x)
-    x_norm = (x - x_min) / (x_max - x_min + 1e-6)
-    return x_norm
+# def normalize(x):
+#     x_min = np.min(x)
+#     x_max = np.max(x)
+#     x_norm = (x - x_min) / (x_max - x_min + 1e-6)
+#     return x_norm
+
+
+
+def normalize(x, axis=None):
+    x = np.asarray(x)
+    x_min = np.min(x, axis=axis, keepdims=True)
+    x_max = np.max(x, axis=axis, keepdims=True)
+    return (x - x_min) / (x_max - x_min + 1e-6)
